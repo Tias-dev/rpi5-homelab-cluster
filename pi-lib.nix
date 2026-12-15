@@ -16,6 +16,12 @@
           ({pkgs, ...}: {
             config = {
               boot.loader.raspberry-pi.bootloader = "kernel";
+              boot.kernelParams = [ # Параметры ядра необходимые для работы k3s
+                "cgroup_enable=cpuset"
+                "cgroup_memory=1"
+                "cgroup_enable=memory"
+              ];
+
               # Включаем Flakes и новый CLI
               nix.settings.experimental-features = ["nix-command" "flakes"];
 

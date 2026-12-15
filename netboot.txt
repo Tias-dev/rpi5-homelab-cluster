@@ -1,0 +1,99 @@
+Чтобы мастер-нода раздавала образ NixOS для Raspberry Pi 5 по сети (PXE/Netboot), нужно развернуть на ней связку DHCP (ProxyDHCP) + TFTP + NFS и собрать сам netboot-образ воркера.
+Особенность Raspberry Pi 5 в том, что её загрузчик в EEPROM умеет грузиться по сети нативно без стороннего PXE-софта (вроде iPXE), но требует TFTP для скачивания ядра и initrd, а затем NFS (или HTTP/NBD) для монтирования корневой системы (/nix/store).
+Ниже приведена полная схема настройки для NixOS.
+
+1. Сборка Netboot-образа воркера
+
+В вашем flake.nix (или конфигурации сборки) нужно описать систему воркера, подключив стандартный модуль netboot-minimal.nix. Он создаст три артефакта: ядро (Image), виртуальный диск (initrd) и скрипт инициализации с замыканием /nix/store.
+nix
+# Пример в flake.nix
+nixosConfigurations.rpi5-worker = nixpkgs.lib.nixosSystem {
+  system = "aarch64-linux";
+  modules = [
+    "${nixpkgs}/nixos/modules/installer/netboot/netboot-minimal.nix"
+    ./worker-configuration.nix # Ваша конфигурация воркера с k3s и hostname из прошлых шагов
+  ];
+};
+Используйте код с осторожностью.
+Также добавьте в worker-configuration.nix принудительное использование NFS для корня (или вшитие в initrd), если образ собирается через netboot:
+nix
+# По умолчанию netboot-minimal грузит всё в RAM (initrd).
+# Для RPi 5 с 8 ГБ RAM это работает из коробки и очень быстро, но если образ большой,
+# лучше вынести /nix/store на NFS (см. шаг 3).
+Используйте код с осторожностью.
+Соберите компоненты загрузки:
+bash
+nix build .#nixosConfigurations.rpi5-worker.config.system.build.netbootRamdisk \
+          .#nixosConfigurations.rpi5-worker.config.system.build.kernel \
+          .#nixosConfigurations.rpi5-worker.config.system.build.netbootIpxeScript
+Используйте код с осторожностью.
+
+2. Подготовка файлов для TFTP на мастере
+
+Загрузчик RPi 5 при включении запрашивает по TFTP файлы прошивки, config.txt, cmdline.txt, ядро и initrd.
+1. Создайте директорию TFTP на мастере (например, /srv/tftp).
+2. Скопируйте базовые файлы загрузки RPi 5 (из пакета raspberrypifw или с рабочего SD-раздела /boot/firmware):
+	• fixup4.dat, start4.elf (или bcm2712-rpi-5-b.dtb — для RPi 5 обязателен файл дерева устройств bcm2712-rpi-5-b.dtb и папка overlays/).
+3. Скопируйте собранные ядро и initrd в /srv/tftp/:
+	• Image (ядро NixOS)
+	• initrd (из netbootRamdisk)
+4. Создайте /srv/tftp/config.txt:ini
+arm_64bit=1
+kernel=Image
+initramfs initrd followkernel
+device_tree=bcm2712-rpi-5-b.dtb
+Используйте код с осторожностью.
+5. Создайте /srv/tftp/cmdline.txt (в одну строку! Посмотрите параметр init= в собранном netbootIpxeScript):text
+init=/nix/store/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-nixos-system-rpi-worker/init console=serial0,115200 console=tty1 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory rootwait
+Используйте код с осторожностью.
+
+3. Настройка DHCP (ProxyDHCP) и TFTP на мастере
+
+Чтобы не конфликтовать с вашим домашним/офисным роутером, который уже раздаёт IP-адреса в локальной сети, лучше запустить dnsmasq в режиме ProxyDHCP — он будет отвечать только на запросы сетевой загрузки (PXE) и отдавать файлы по TFTP.
+Добавьте в конфигурацию мастер-ноды:
+nix
+services.dnsmasq = {
+  enable = true;
+  settings = {
+    # Отключаем DNS-сервер, чтобы не мешать системе
+    port = 0;
+    
+    # Укажите имя сетевого интерфейса мастера (например, eth0 или end0)
+    interface = "end0";
+    bind-interfaces = true;
+
+    # Режим ProxyDHCP: подсеть вашей локальной сети
+    dhcp-range = "192.168.1.0,proxy";
+
+    # Специфичный тег и опция для загрузчика Raspberry Pi
+    pxe-service = "0,\"Raspberry Pi Boot\"";
+
+    # Включаем встроенный TFTP-сервер
+    enable-tftp = true;
+    tftp-root = "/srv/tftp";
+  };
+};
+
+# Открываем порты DHCP (67, 4011 для ProxyDHCP) и TFTP (69)
+networking.firewall.allowedUDPPorts = [ 67 69 4011 ];
+Используйте код с осторожностью.
+
+4. Одноразовая настройка загрузчика на самих воркерах (EEPROM)
+
+По умолчанию Raspberry Pi 5 пытается грузиться с SD-карты или NVMe. Чтобы включить сетевую загрузку:
+1. Загрузите каждый воркер один раз с обычной SD-карты (Raspberry Pi OS или NixOS).
+2. Измените порядок загрузки в EEPROM:bash
+sudo rpi-eeprom-config --edit
+Используйте код с осторожностью.
+3. Выставьте BOOT_ORDER на сетевую загрузку (код 2 — сеть, 1 — SD-карта; читается справа налево, то есть 0xf12 означает: сначала сеть, затем SD):ini
+[all]
+BOOT_UART=1
+BOOT_ORDER=0xf12
+Используйте код с осторожностью.
+4. Перезагрузите плату и вытащите SD-карту — теперь при подаче питания плата получит IP от роутера, найдёт мастер через ProxyDHCP, скачает ядро + initrd по TFTP и сразу поднимет NixOS с k3s.
+
+Полезный совет по оптимизации
+
+При использовании netboot-minimal.nix весь образ системы сжимается в initrd (~400–600 МБ) и целиком загружается в оперативную память RPi 5 по TFTP. Загрузка занимает около 10–15 секунд. Чтобы не копировать файлы вручную после каждого изменения конфигурации воркера, можно написать небольшой скрипт деплоя на мастере, который делает nix build и обновляет симлинки/файлы и init= в /srv/tftp/cmdline.txt.
+Нужен ли вам скрипт автоматической публикации собранного NixOS-образа в /srv/tftp на мастере или пример раздачи /nix/store по NFS, чтобы уменьшить размер initrd?
+

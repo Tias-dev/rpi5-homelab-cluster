@@ -3,3 +3,5 @@
 *.img.xz
 *.iso
 *.zst
+result
+result-*
