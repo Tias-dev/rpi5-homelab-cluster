@@ -1,0 +1,35 @@
+{
+  config.flake.modules.nixos.kube-master = {config, ...}: {
+    config = {
+      # Настройка nfs (network filesystem) для хранения данных подов
+      services.nfs.server = {
+        enable = true;
+        # Локальная подсеть (обычно, 192.168.1.0/24)
+        exports = ''
+          /mnt/nvme/k3s-workers ${config.kube-master.lan-subnet}/${config.kube-master.lan-subnet-mask}(rw,sync,no_subtree_check,no_root_squash)
+        '';
+      };
+
+      networking.firewall.allowedTCPPorts = [2049]; # Открываем порты для NFSv4 (достаточно одного TCP 2049)
+
+      # Создаем базовую директорию на NVMe
+      systemd.tmpfiles.rules = [
+        "d /mnt/nvme/k3s-workers 0755 root root -"
+      ];
+
+      # nfs использует папку /mnt/nvme/k3s-workers, но т.к. корнем у узла является sd-карта, то эта папка создастся именно на ней
+      # Чтобы данные сохранялись на nvme диске, надо его примонтировать по пути /mnt/nvme
+      fileSystems."/nmt/nvme" = {
+        device = "/dev/nvme0n1"; # стандартное имя для nvme диска. Если дисков несколько, то их имена могут менятся(зависят от порядка подключения). В этом случае лучше использовать метки(label), они жестко привязываются к диску, но это требует ручной простановки
+        fsType = "ext4";
+        options = ["defaults"];
+      };
+
+      # Запускаем nfs сервер только после монтирования nvme диска
+      systemd.services.nfs-server = {
+        wants = ["mnt-nvme.mount"];
+        requires = ["mnt-nvme.mount"];
+      };
+    };
+  };
+}
