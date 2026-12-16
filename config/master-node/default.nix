@@ -4,7 +4,11 @@
 # 3. Крутить proxyDHCP сервер, чтобы отправлять рабочим адрес файлового сервера и другой сетевой инфы, когда они отправляют dhcp запрос на получения ip адреса (./proxy-dhcp.nix)
 # 4. Сохранять данные рабочих на nvme диске, туда же класть образы контейнеров (./nfs.nix)
 {
-  config.flake.modules.nixos.kube-master = {lib, hostname, ...}: {
+  config.flake.modules.nixos.kube-master = {
+    lib,
+    hostname,
+    ...
+  }: {
     options = {
       kube-master = {
         runPods = lib.mkEnableOption "Allow master node to run pods";

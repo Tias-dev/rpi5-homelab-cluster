@@ -1,7 +1,11 @@
-{inputs}: {
+{
+  inputs,
+  lib,
+}: {
   mkRpi5 = {
     username ? "pi",
     hostname ? "raspberry",
+    addSdImage ? true,
     extraModules ? [],
   }: let
     cfg = inputs.nixos-raspberrypi.lib.nixosSystem {
@@ -9,14 +13,24 @@
         [
           {config._module.args = {inherit username hostname;};}
           raspberry-pi-5.base
-          sd-image
         ]
         ++ extraModules
+        ++ (
+          if addSdImage
+          then [
+            inputs.nixos-raspberrypi.nixosModules.sd-image
+            {
+              sdImage.compressImage = false;
+            }
+          ]
+          else []
+        )
         ++ [
           ({pkgs, ...}: {
             config = {
               boot.loader.raspberry-pi.bootloader = "kernel";
-              boot.kernelParams = [ # Параметры ядра необходимые для работы k3s
+              boot.kernelParams = [
+                # Параметры ядра необходимые для работы k3s
                 "cgroup_enable=cpuset"
                 "cgroup_memory=1"
                 "cgroup_enable=memory"
@@ -34,8 +48,6 @@
                 };
               };
               networking.networkmanager.enable = true;
-
-              sdImage.compressImage = false;
 
               # Основной пользователь
               users.users.${username} = {
@@ -60,37 +72,17 @@
           })
         ];
     };
-    start-script = pkgs:
-      pkgs.writeShellScriptBin "run-nixos-vm" ''
-        bindPort=$1
-        fwd=""
-        if [[ ! -z "$bindPort" ]]; then
-          fwd=",hostfwd=tcp::$bindPort-:22"
-        fi
-        img=$(echo ${cfg.config.system.build.sdImage}/sd-image/*.img)
-        cp "$img" /tmp/${hostname}.img
-        chmod u+rw /tmp/${hostname}.img
-        ${pkgs.qemu}/bin/qemu-system-aarch64 \
-          --machine virt \
-          -cpu cortex-a76 -smp 4 -m 4G \
-          -drive file=/tmp/${hostname}.img,format=raw,if=none,id=hd0 \
-          -device virtio-blk-device,drive=hd0 \
-          -nographic \
-          -netdev user,id=net0"$fwd" \
-          -device virtio-net-pci,netdev=net0 \
-          -initrd ${cfg.config.system.build.initialRamdisk}/initrd \
-          -kernel ${cfg.config.system.build.kernel}/Image \
-          -append "earlycon=pl011,0x09000000 loglevel=8 console=ttyAMA0,115200 rootwait init=${cfg.config.system.build.toplevel}/init"
-      '';
   in {
     flake = {
       nixosConfigurations.${hostname} = cfg;
-      images.${hostname} = cfg.config.system.build.sdImage;
+      images = {
+        "${hostname}" =
+          if addSdImage
+          then cfg.config.system.build.sdImage
+          else {};
+      };
       kernel.${hostname} = cfg.config.system.build.kernel;
       initrd.${hostname} = cfg.config.system.build.initialRamdisk;
-    };
-    perSystem = {pkgs, ...}: {
-      packages."run-${hostname}" = start-script pkgs;
     };
   };
 }

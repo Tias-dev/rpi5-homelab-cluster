@@ -20,6 +20,11 @@
   outputs = inputs:
     inputs.flake-parts.lib.mkFlake {
       inherit inputs;
-      specialArgs = {pi-lib = import ./pi-lib.nix {inherit inputs;};};
+      specialArgs = {
+        pi-lib = import ./pi-lib.nix {
+          inherit inputs;
+          lib = inputs.nixpkgs.lib;
+        };
+      };
     } (import inputs.import-tree ./config);
 }

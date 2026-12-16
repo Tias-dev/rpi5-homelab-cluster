@@ -15,7 +15,7 @@ in {
           profiles = {
             system = {
               user = "root";
-              sshUser = "master-host";
+              sshUser = "master-pi";
               path = deploy-rs.lib."aarch64-linux".activate.nixos self.nixosConfigurations.master-host;
             };
           };
