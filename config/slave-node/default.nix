@@ -5,9 +5,11 @@
 # 4. Сохранять скачанные образы подов в сетевой папке мастера(т.к. она имеет постоянное хранилище(например, nvme диск)), причем важно, чтобы рабочие должны переиспользовать скачанные образы, а не создавать копии (./nfs.nix, ./docker-registry.nix)
 {
   config.flake.modules.nixos.kube-slave = {lib, ...}: {
-    options.master-node-address = lib.mkOption {
-      type = lib.types.str;
-      description = "Ip address of master node";
+    options = {
+      master-node-address = lib.mkOption {
+        type = lib.types.str;
+        description = "Ip address of master node";
+      };
     };
   };
 }

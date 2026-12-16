@@ -4,10 +4,10 @@
 # 3. Крутить proxyDHCP сервер, чтобы отправлять рабочим адрес файлового сервера и другой сетевой инфы, когда они отправляют dhcp запрос на получения ip адреса (./proxy-dhcp.nix)
 # 4. Сохранять данные рабочих на nvme диске, туда же класть образы контейнеров (./nfs.nix)
 {
-  config.flake.modules.nixos.kube-master = {lib, ...}: {
+  config.flake.modules.nixos.kube-master = {lib, hostname, ...}: {
     options = {
       kube-master = {
-        runPods = lib.mkEnableOptions "Allow master node to run pods";
+        runPods = lib.mkEnableOption "Allow master node to run pods";
         lan-subnet = lib.mkOption {
           type = lib.types.str;
           description = "LAN subnet(without mask)";
@@ -18,7 +18,14 @@
           description = "LAN subnet mask size";
           default = 24;
         };
+        netboot-slave-configuration = lib.mkOption {
+          type = lib.types.raw;
+          description = "Slave nixosConfiguration that will be used for network boot";
+        };
       };
+    };
+    config = {
+      networking.hostName = hostname;
     };
   };
 }

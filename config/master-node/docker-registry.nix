@@ -22,12 +22,14 @@
       networking.firewall.allowedTCPPorts = [config.services.dockerRegistry.port]; # Для локального docker-registry
 
       # Если мастер также крутит поды, то дописываем ему в конфиг использование локального docker-registry
-      environment.etc."rancher/k3s/registries.yaml".text = lib.mkIf (config.kube-master-runPods) ''
-        mirrors:
-          docker.io:
-            endpoint:
-              - "http://localhost:${config.services.dockerRegistry.port}"
-      '';
+      environment.etc = lib.mkIf (config.kube-master.runPods) {
+        "rancher/k3s/registries.yaml".text = ''
+          mirrors:
+            docker.io:
+              endpoint:
+                - "http://localhost:${config.services.dockerRegistry.port}"
+        '';
+      };
     };
   };
 }

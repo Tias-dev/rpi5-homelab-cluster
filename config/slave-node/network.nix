@@ -13,7 +13,7 @@
         RemainAfterExit = true;
       };
       script = ''
-        # Берем MAC-адрес eth0, убираем двоеточия (получится что-то вроде d83add123456)
+        # Берем MAC-адрес end0, убираем двоеточия (получится что-то вроде d83add123456)
         MAC=$(cat /sys/class/net/end0/address | tr -d ':')
         hostnamectl set-hostname "rpi-worker-$MAC"
       '';
