@@ -23,7 +23,13 @@
           else []
         )
         ++ [
-          ({pkgs, ...}: {
+          ({
+            pkgs,
+            config,
+            lib,
+            ...
+          }: {
+            options.netboot.enable = lib.mkEnableOption "Boot from internet";
             config = {
               boot.loader.raspberry-pi.bootloader = "kernel";
               boot.kernelParams = [
@@ -33,6 +39,14 @@
                 "cgroup_enable=memory"
               ];
 
+              # Выключаем сжатие для ускорения сборки образа sd-карты
+              boot.initrd.compressor = "cat";
+              system.build = lib.mkIf config.netboot.enable {
+                squashfsStore = lib.mkForce (pkgs.callPackage (pkgs.path + "/nixos/lib/make-squashfs.nix") {
+                  storeContents = config.netboot.storeContents;
+                  comp = "zstd -Xcompression-level 1"; # или полностью без сжатия ниже:
+                });
+              };
               # Включаем Flakes и новый CLI
               nix.settings.experimental-features = ["nix-command" "flakes"];
 

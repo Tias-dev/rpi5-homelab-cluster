@@ -15,6 +15,7 @@
         ...
       }: {
         master-node-address = "192.168.8.146";
+        netboot.enable = true;
       })
     ];
   };

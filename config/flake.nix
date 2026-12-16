@@ -9,10 +9,7 @@
   ];
   config = {
     systems = import inputs.systems;
-    perSystem = {pkgs, ...}: {
-      devShells.default = pkgs.mkShellNoCC {
-        packages = with pkgs; [qemu];
-      };
+    perSystem = {
       treefmt = import ../treefmt.nix;
     };
   };
