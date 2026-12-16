@@ -23,7 +23,6 @@
       specialArgs = {
         pi-lib = import ./pi-lib.nix {
           inherit inputs;
-          lib = inputs.nixpkgs.lib;
         };
       };
     } (import inputs.import-tree ./config);

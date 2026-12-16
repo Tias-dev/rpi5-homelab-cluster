@@ -1,7 +1,4 @@
-{
-  inputs,
-  lib,
-}: {
+{inputs}: {
   mkRpi5 = {
     username ? "pi",
     hostname ? "raspberry",
@@ -75,12 +72,12 @@
   in {
     flake = {
       nixosConfigurations.${hostname} = cfg;
-      images = {
-        "${hostname}" =
-          if addSdImage
-          then cfg.config.system.build.sdImage
-          else {};
-      };
+      images =
+        if addSdImage
+        then {
+          "${hostname}" = cfg.config.system.build.sdImage;
+        }
+        else {};
       kernel.${hostname} = cfg.config.system.build.kernel;
       initrd.${hostname} = cfg.config.system.build.initialRamdisk;
     };

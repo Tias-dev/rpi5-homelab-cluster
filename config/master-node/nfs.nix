@@ -27,7 +27,7 @@
 
       # Запускаем nfs сервер только после монтирования nvme диска
       systemd.services.nfs-server = {
-        wants = ["mnt-nvme.mount"];
+        after = ["mnt-nvme.mount"];
         requires = ["mnt-nvme.mount"];
       };
     };
