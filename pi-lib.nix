@@ -39,14 +39,14 @@
                 "cgroup_enable=memory"
               ];
 
-              # Выключаем сжатие для ускорения сборки образа sd-карты
-              boot.initrd.compressor = "cat";
-              system.build = lib.mkIf config.netboot.enable {
-                squashfsStore = lib.mkForce (pkgs.callPackage (pkgs.path + "/nixos/lib/make-squashfs.nix") {
-                  storeContents = config.netboot.storeContents;
-                  comp = "zstd -Xcompression-level 1"; # или полностью без сжатия ниже:
-                });
-              };
+              # # Выключаем сжатие для ускорения сборки образа sd-карты
+              # boot.initrd.compressor = "cat";
+              # system.build = lib.mkIf config.netboot.enable {
+              #   squashfsStore = lib.mkForce (pkgs.callPackage (pkgs.path + "/nixos/lib/make-squashfs.nix") {
+              #     storeContents = config.netboot.storeContents;
+              #     comp = "zstd -Xcompression-level 1"; # или полностью без сжатия ниже:
+              #   });
+              # };
               # Включаем Flakes и новый CLI
               nix.settings.experimental-features = ["nix-command" "flakes"];
 
@@ -54,8 +54,8 @@
               services.openssh = {
                 enable = true;
                 settings = {
-                  PasswordAuthentication = false; # лучше заходить по SSH-ключу
-                  PermitRootLogin = "no";
+                  PasswordAuthentication = true; # лучше заходить по SSH-ключу но для отладки включим
+                  PermitRootLogin = "yes";
                 };
               };
               networking.networkmanager.enable = true;
