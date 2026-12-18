@@ -2,6 +2,7 @@
   config.flake.modules.nixos.kube-master = {
     config,
     pkgs,
+    lib,
     ...
   }: {
     services.dnsmasq.settings = {
@@ -23,7 +24,13 @@
 
     # Создаем systemd сервис, который будет помещать данные о загрузке в /srv/tftp
     systemd.services.copy-boot-data = let
-      slave-build = config.kube-master.netboot-slave-configuration.config.system.build;
+      slave-cfg = config.kube-master.netboot-slave-configuration.config;
+      cmdlineTxt = pkgs.writeText "cmdline.txt" (
+        lib.concatStringsSep " " (
+          ["init=${slave-cfg.system.build.toplevel}/init"]
+          ++ slave-cfg.boot.kernelParams
+        )
+      );
     in {
       description = "Copies slave boot data to tftp folder /srv/tftp";
       after = ["srv-tftp.mount"];
@@ -43,19 +50,24 @@
         device_tree=bcm2712-rpi-5-b.dtb
         EOF
         # Команда запука читается из cmdline.txt
-        cat ${slave-build.netbootIpxeScript}/netboot.ipxe | grep 'init=' | awk '{ $1=$2=""; NF--; sub(/^ +/,""); print }' > /srv/tftp/cmdline.txt
+        cat ${cmdlineTxt} > /srv/tftp/cmdline.txt
 
         # Копируем ядро и сжимаем его
-        cp ${slave-build.kernel}/Image /srv/tftp/
-        gzip /srv/tftp/Image
+        cp ${slave-cfg.system.build.kernel}/Image /srv/tftp/
+        gzip -f /srv/tftp/Image
 
         # Копируем dtb файл и overlays(типа драйверы для подключаемых модулей)
-        cp ${slave-build.kernel}/dtbs/broadcom/bcm2712-rpi-5-b.dtb /srv/tftp/
-        cp -r ${slave-build.kernel}/dtbs/overlays/ /srv/tftp/
+        cp ${slave-cfg.system.build.kernel}/dtbs/broadcom/bcm2712-rpi-5-b.dtb /srv/tftp/
+        cp -r ${slave-cfg.system.build.kernel}/dtbs/overlays/ /srv/tftp/
 
         # Копируем initrd
-        cp ${slave-build.netbootRamdisk}/initrd /srv/tftp/
+        cp ${slave-cfg.system.build.netbootRamdisk}/initrd /srv/tftp/
       '';
     };
+
+    # prevent nix-collect-garbage from deleting the worker closure
+    system.extraSystemBuilderCmds = ''
+      ln -s ${config.kube-master.netboot-slave-configuration.config.system.build.toplevel} $out/worker-closure
+    '';
   };
 }

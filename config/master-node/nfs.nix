@@ -6,11 +6,13 @@
         enable = true;
         # Локальная подсеть (обычно, 192.168.1.0/24)
         exports = ''
-          /mnt/nvme/k3s-workers ${config.kube-master.lan-subnet}/${toString config.kube-master.lan-subnet-mask}(rw,sync,no_subtree_check,no_root_squash)
+          /mnt/nvme/k3s-workers ${config.kube-master.lan-subnet}/${toString config.kube-master.lan-subnet-mask}(rw,sync,no_subtree_check,no_root_squash,fsid=1)
+          /srv/nfs/nix-store ${config.kube-master.lan-subnet}/${toString config.kube-master.lan-subnet-mask}(ro,no_subtree_check,nohide,insecure,fsid=2)
+
         '';
       };
 
-      networking.firewall.allowedTCPPorts = [2049]; # Открываем порты для NFSv4 (достаточно одного TCP 2049)
+      networking.firewall.allowedTCPPorts = [111 2049]; # Открываем порты для NFSv4
 
       # Создаем базовую директорию на NVMe
       systemd.tmpfiles.rules = [
@@ -29,8 +31,15 @@
 
       # Запускаем nfs сервер только после монтирования nvme диска
       systemd.services.nfs-server = {
-        after = ["mnt-nvme.mount"];
-        requires = ["mnt-nvme.mount"];
+        after = ["mnt-nvme.mount" "srv-nfs-nix\\x2dstore.mount"];
+        requires = ["mnt-nvme.mount" "srv-nfs-nix\\x2dstore.mount"];
+      };
+
+      # Экспортируем /nix/store для рабочих
+      fileSystems."/srv/nfs/nix-store" = {
+        device = "/nix/store";
+        fsType = "none";
+        options = ["bind" "ro"];
       };
     };
   };

@@ -1,9 +1,59 @@
 {
-  config.flake.modules.nixos.kube-slave = {modulesPath, ...}: {
-    imports = ["${modulesPath}/installer/netboot/netboot-minimal.nix"]; # Подключаем возможность сетевой загрузки
+  config.flake.modules.nixos.kube-slave = {
+    lib,
+    config,
+    ...
+  }: {
     config = {
       # Подключаем сетевую загрузку
       boot.supportedFilesystems = ["nfs"];
+      # Include Pi 5 Gigabit Ethernet (macb) and NFS modules in stage-1
+      boot.initrd.availableKernelModules = [
+        "macb"
+        "phylink"
+        "broadcom"
+        "bcm_phy_lib"
+        "nfs"
+        "nfsv4"
+      ];
+      boot.initrd.kernelModules = ["macb" "nfs" "nfsv4"];
+      boot.initrd.compressor = "zstd";
+      # Сохраняем в сетевом загрузчике только минимально необходимый набор драйверов(иначе будет размер в 720 МБ, который не выходит передать по сети)
+      system.build.netbootRamdisk = lib.mkForce config.system.build.initialRamdisk;
+      # Bring up DHCP in stage-1 initrd before mounting NFS
+      boot.initrd = {
+        network.enable = true;
+        systemd.network = {
+          enable = true;
+          networks."10-eth" = {
+            matchConfig.Type = "ether";
+            networkConfig.DHCP = "yes";
+            linkConfig.RequiredForOnline = "routable";
+          };
+        };
+      };
+
+      # Ephemeral tmpfs root (clean state on every reboot)
+      fileSystems."/" = {
+        device = "none";
+        fsType = "tmpfs";
+        options = ["defaults" "size=2G" "mode=755"];
+      };
+
+      # Shared read-only /nix/store served from master-host
+      fileSystems."/nix/store" = {
+        device = "${config.master-node-address}:/srv/nfs/nix-store";
+        fsType = "nfs";
+        options = [
+          "vers=4.2"
+          "ro"
+          "nolock"
+          "noatime"
+          "rsize=1048576"
+          "wsize=1048576"
+        ];
+        neededForBoot = true;
+      };
     };
   };
 }

@@ -15,7 +15,7 @@
       # Внимание: это поместит токен в /nix/store в открытом виде.
       # Для закрытой локальной сети это допустимо, либо используйте tokenFile.
       # На мастер ноде этот токен хранится по пути /var/lib/rancher/k3s/server/node-token
-      token = "K10xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx::server:xxxxxxxx";
+      token = "K1061ae97babf4f8cfe94ccc93755031666a3a324b2fa33403e804697efbeb47d42::server:24b23743680cd12f0bb6a2b9295e3c3b";
 
       extraFlags = [
         "--node-label role=worker" # Опционально: добавляем метку, чтобы легко отличать воркеров в k8s

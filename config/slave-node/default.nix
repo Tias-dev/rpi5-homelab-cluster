@@ -11,5 +11,9 @@
         description = "Ip address of master node";
       };
     };
+    config = {
+      # Отключаем nix-daemon на рабочих, т.к. они вообще им не будут пользоваться(вся конфигурация собирается на мастере)
+      nix.enable = false;
+    };
   };
 }
