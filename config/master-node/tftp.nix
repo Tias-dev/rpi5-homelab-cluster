@@ -1,10 +1,17 @@
 {
-  config.flake.modules.nixos.kube-master = {config, ...}: {
+  config.flake.modules.nixos.kube-master = {
+    config,
+    pkgs,
+    ...
+  }: {
     services.dnsmasq.settings = {
       # Включаем встроенный TFTP-сервер
       enable-tftp = true;
       tftp-root = "/srv/tftp";
     };
+    networking.firewall.allowedUDPPorts = [
+      69 # tftp server
+    ];
 
     # Привязываем tftp папку к nvme диску
     fileSystems."/srv/tftp" = {
@@ -26,6 +33,7 @@
         Type = "oneshot";
         RemainAfterExit = true;
       };
+      path = with pkgs; [gawk gnugrep];
       script = ''
         # Конфиг, который rpi воркер будет использовать для загрузки
         cat <<EOF > /srv/tftp/config.txt

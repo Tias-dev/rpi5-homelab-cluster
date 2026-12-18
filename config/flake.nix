@@ -9,8 +9,11 @@
   ];
   config = {
     systems = import inputs.systems;
-    perSystem = {
+    perSystem = {pkgs, ...}: {
       treefmt = import ../treefmt.nix;
+      devShells.default = pkgs.mkShellNoCC {
+        packages = with pkgs; [(python3.withPackages (ps: with ps; [scapy]))];
+      };
     };
   };
 

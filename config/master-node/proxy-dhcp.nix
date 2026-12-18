@@ -7,7 +7,7 @@
     services.dnsmasq = {
       enable = true;
       settings = {
-        # Отключаем DHCP-сервер, чтобы не мешать системе
+        # Отключаем DNS-сервер, чтобы не мешать системе
         port = 0;
 
         # имя сетевого интерфейса мастера (например, end0)
@@ -21,5 +21,9 @@
         pxe-service = "0,\"Raspberry Pi Boot\"";
       };
     };
+    networking.firewall.allowedUDPPorts = [
+      67 # dhcp listener
+      4011 # proxy-dhcp listener
+    ];
   };
 }

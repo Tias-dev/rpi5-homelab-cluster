@@ -4,7 +4,6 @@
       enable = true;
       openFirewall = true;
     };
-    services.resolved.enable = true;
 
     networking.firewall = {
       enable = true;
