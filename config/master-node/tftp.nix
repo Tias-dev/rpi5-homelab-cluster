@@ -33,23 +33,24 @@
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      path = with pkgs; [gawk gnugrep];
+      path = with pkgs; [gawk gnugrep gzip];
       script = ''
         # Конфиг, который rpi воркер будет использовать для загрузки
         cat <<EOF > /srv/tftp/config.txt
-          arm_64bit=1
-          kernel=Image
-          initramfs initrd followkernel
-          device_tree=bcm2712-rpi-5-b.dtb
+        arm_64bit=1
+        kernel=Image.gz
+        initramfs initrd followkernel
+        device_tree=bcm2712-rpi-5-b.dtb
         EOF
         # Команда запука читается из cmdline.txt
         cat ${slave-build.netbootIpxeScript}/netboot.ipxe | grep 'init=' | awk '{ $1=$2=""; NF--; sub(/^ +/,""); print }' > /srv/tftp/cmdline.txt
 
-        # Копируем ядро
+        # Копируем ядро и сжимаем его
         cp ${slave-build.kernel}/Image /srv/tftp/
+        gzip /srv/tftp/Image
 
         # Копируем dtb файл и overlays(типа драйверы для подключаемых модулей)
-        cp ${slave-build.kernel}/dtbs/broadcom/bcm2712-rpi-5-b.dtb /srv/tftp/cmdline.txt
+        cp ${slave-build.kernel}/dtbs/broadcom/bcm2712-rpi-5-b.dtb /srv/tftp/
         cp -r ${slave-build.kernel}/dtbs/overlays/ /srv/tftp/
 
         # Копируем initrd
