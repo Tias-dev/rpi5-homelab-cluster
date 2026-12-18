@@ -19,6 +19,9 @@
           };
         };
       };
+      systemd.tmpfiles.rules = [
+        "d ${config.services.dockerRegistry.storagePath} 0750 docker-registry docker-registry -"
+      ];
       networking.firewall.allowedTCPPorts = [config.services.dockerRegistry.port]; # Для локального docker-registry
 
       # Если мастер также крутит поды, то дописываем ему в конфиг использование локального docker-registry

@@ -25,7 +25,6 @@
         ++ [
           ({
             pkgs,
-            config,
             lib,
             ...
           }: {
@@ -81,6 +80,24 @@
               system.stateVersion = "26.05";
             };
           })
+          {
+            # Обеспечение откатов (3 пункта ниже убирают интерактивный shell и ставят вместо него перезагрузку)
+            # 1. Disable interactive emergency shell (which hangs forever on headless Pis)
+            systemd.enableEmergencyMode = false;
+
+            # 2. Configure systemd to use the Raspberry Pi hardware watchdog
+            systemd.settings.Manager = {
+              RuntimeWatchdogSec = "15s";
+              RebootWatchdogSec = "2min";
+            };
+
+            # 3. Reboot immediately if emergency.target is ever reached
+            systemd.units."emergency.target".overrideStrategy = "asDropin";
+            systemd.units."emergency.target".text = ''
+              [Unit]
+              FailureAction=reboot-force
+            '';
+          }
         ];
     };
   in {
