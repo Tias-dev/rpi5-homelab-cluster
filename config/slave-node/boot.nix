@@ -1,4 +1,4 @@
-{
+{meta, ...}: {
   config.flake.modules.nixos.kube-slave = {
     lib,
     config,
@@ -22,7 +22,18 @@
       system.build.netbootRamdisk = lib.mkForce config.system.build.initialRamdisk;
       # Bring up DHCP in stage-1 initrd before mounting NFS
       boot.initrd = {
-        network.enable = true;
+        network = {
+          enable = true;
+          ssh = {
+            enable = true;
+            port = 2222; # Меняем порт, чтобы не было конфликтов при подключении по ssh к уже загруженной тачке
+            hostKeys = ["/etc/secrets/initrd/ssh_host_ed25519_key"]; # Будет скопирован на тачку, для обратной синхронизации
+            authorizedKeys = meta.ssh-keys;
+          };
+        };
+        secrets = {
+          "/etc/secrets/initrd/ssh_host_ed25519_key" = lib.mkForce ../../secrets/slave-initrd-ssh-key;
+        };
         systemd.network = {
           enable = true;
           networks."10-eth" = {

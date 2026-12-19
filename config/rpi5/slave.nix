@@ -9,14 +9,10 @@
     addSdImage = false;
     extraModules = [
       config.flake.modules.nixos.kube-slave
-      ({
-        lib,
-        pkgs,
-        ...
-      }: {
-        master-node-address = "192.168.8.146";
+      {
+        master-node-address = "192.168.8.145";
         netboot.enable = true;
-      })
+      }
     ];
   };
 }

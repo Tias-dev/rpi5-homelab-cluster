@@ -11,7 +11,7 @@ in {
     deploy = {
       nodes = {
         "master-host-lan" = {
-          hostname = "192.168.8.146";
+          hostname = "192.168.8.145";
           profiles = {
             system = {
               user = "root";
